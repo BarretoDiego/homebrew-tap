@@ -1,0 +1,74 @@
+name: Update cask
+
+# Keeps Casks/altspace.rb on the latest AltSpace release: version, DMG URL and its SHA-256.
+# Runs daily, and on demand after cutting a release (Actions › Update cask › Run workflow).
+
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cask
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Latest release → cask
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rewrite version and sha256 when they changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          release=$(curl -fsSL https://api.github.com/repos/BarretoDiego/altspace/releases/latest)
+          version=$(printf '%s' "$release" | jq -r '.tag_name' | sed 's/^v//')
+          url=$(printf '%s' "$release" | jq -r --arg name "AltSpace-$version.dmg" \
+            '.assets[] | select(.name == $name) | .browser_download_url')
+          if [ -z "$url" ] || [ "$url" = "null" ]; then
+            echo "::error::the latest release has no AltSpace-$version.dmg"; exit 1
+          fi
+
+          current=$(sed -n 's/^  version "\(.*\)"/\1/p' Casks/altspace.rb)
+          if [ "$current" = "$version" ]; then
+            echo "cask already at $version"
+            exit 0
+          fi
+
+          echo "cask $current → $version"
+          tmp="$RUNNER_TEMP/AltSpace.dmg"
+          curl -fsSL "$url" -o "$tmp"
+          sha=$(shasum -a 256 "$tmp" | awk '{print $1}')
+          hdiutil attach -nobrowse -quiet "$tmp" >/dev/null
+          trap 'hdiutil detach -quiet "/Volumes/AltSpace" >/dev/null 2>&1 || true' EXIT
+          if ! codesign --verify --deep --strict "/Volumes/AltSpace/AltSpace.app"; then
+            echo "::error::the release DMG does not carry a valid signature"; exit 1
+          fi
+
+          ruby -e '
+            path = "Casks/altspace.rb"
+            text = File.read(path)
+            text.sub!(/^  version ".*"$/, %(  version "#{ARGV[0]}"))
+            text.sub!(/^  sha256 ".*"$/, %(  sha256 "#{ARGV[1]}"))
+            File.write(path, text)
+          ' "$version" "$sha"
+          git diff --stat
+
+      - name: Commit
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "nothing to commit"; exit 0
+          fi
+          version=$(sed -n 's/^  version "\(.*\)"/\1/p' Casks/altspace.rb)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/altspace.rb
+          git commit -m "altspace $version"
+          git push
