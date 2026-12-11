@@ -18,6 +18,9 @@ approve it in System Settings › Privacy & Security › Open Anyway, or clear t
 `xattr -dr com.apple.quarantine /Applications/AltSpace.app`. If you want no prompt at all, use the
 [Terminal one-liner](https://altspace.diegobarreto.dev/install.sh), which downloads with `curl`.
 
+Already installed from the DMG? `brew install --cask --adopt altspace` adopts the copy in
+Applications instead of refusing to install over it.
+
 Upgrade and remove like any other cask:
 
 ```sh
