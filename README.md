@@ -4,20 +4,19 @@ Homebrew cask for [AltSpace](https://altspace.diegobarreto.dev/), the macOS app 
 Spaces overview with live previews, a window and app switcher, Exposé, Snap and a Launchpad.
 
 ```sh
-brew install --cask barretodiego/tap/altspace
-```
-
-or, if you prefer to tap first:
-
-```sh
 brew tap barretodiego/tap
+brew trust barretodiego/tap
 brew install --cask altspace
 ```
 
+`brew trust` is required by current Homebrew for taps outside `homebrew/cask`; on older versions
+the line is unnecessary (and unknown), so skip it if your brew does not have it.
+
 The cask downloads the signed DMG from the [releases](https://github.com/BarretoDiego/altspace/releases)
-and installs it into `/Applications`. Because Homebrew fetches it with `curl`, macOS never marks it
-as coming from the internet, so there is no Gatekeeper prompt — the same advantage as the
-[Terminal one-liner](https://altspace.diegobarreto.dev/install.sh).
+and installs it into `/Applications`. Homebrew marks casks as downloaded, so macOS may ask once:
+approve it in System Settings › Privacy & Security › Open Anyway, or clear the flag with
+`xattr -dr com.apple.quarantine /Applications/AltSpace.app`. If you want no prompt at all, use the
+[Terminal one-liner](https://altspace.diegobarreto.dev/install.sh), which downloads with `curl`.
 
 Upgrade and remove like any other cask:
 
